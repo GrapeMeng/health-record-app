@@ -1,5 +1,5 @@
 /* ================= 经期页 + 项目页（js/period.js · 基线 986–1106 行区段迁移） =================
-   经期日历（三色标记/翻月/点选填表）/ 统计五项 / 按月缺失提醒 / 经期录入表单（基线 1255–1277 区段
+   经期日历（三色标记/翻月/点按一天记一天·toggle）/ 统计五项 / 按月缺失提醒 / 经期录入表单（基线 1255–1277 区段
    移入：表单提交 + >7 天实时红框警示，归属「经期录入」）。
    项目页管理（renderItemsManage / openEditItem，基线 1089–1126 区段）随本文件一起：两者同属
    「项目」页签的渲染与管理，配对迁移保持内聚。
@@ -27,7 +27,7 @@ function renderCalendar(periods, predicted) {
     else if (p) cls += ' in-period';
     if (isToday) cls += ' today';
     if (isPred) cls += ' predicted';
-    cells.push(`<div class="${cls}" data-day="${ds}"${isPred ? ' title="预计经期开始，点击可直接填入"' : ''}>${isPred ? `<div>${d}</div><div class="pd-tag">预计</div>` : d}</div>`);
+    cells.push(`<div class="${cls}" data-day="${ds}"${isPred ? ' title="预计经期开始，点一下直接记录这天"' : ''}>${isPred ? `<div>${d}</div><div class="pd-tag">预计</div>` : d}</div>`);
   }
   const todayBtn = (calYear === curY && calMonth === curM) ? '' : '<button class="nav" id="calTodayBtn">回到今天</button>';
   return `<div class="cal-head">
@@ -44,17 +44,38 @@ function bindCalNav() {
   if (pv) pv.onclick = () => { calMonth--; if (calMonth < 0) { calMonth = 11; calYear--; } renderPeriods(); };
   if (nx) nx.onclick = () => { calMonth++; if (calMonth > 11) { calMonth = 0; calYear++; } renderPeriods(); };
   if (td) td.onclick = () => { const n = new Date(); calYear = n.getFullYear(); calMonth = n.getMonth(); renderPeriods(); };
-  // 点击日历某天 → 自动填入表单（开始=结束=那天）
+  // 点按日历某天 → 直接记录/取消这一天（相邻天自动并段）
   document.querySelectorAll('#calBox .cal-cell[data-day]').forEach((el) => {
-    el.onclick = () => {
-      const ds = el.dataset.day;
-      $('#periodStart').value = ds;
-      $('#periodEnd').value = ds;
-      refreshPeriodWarn();
-      $('#periodForm').scrollIntoView({ behavior: 'smooth', block: 'center' });
-      toast('已填入 ' + ds + '，确认后点「记录本次」');
-    };
+    el.onclick = () => togglePeriodDay(el.dataset.day);
   });
+}
+/* 点按一天记录一天（toggle）：未记的天记入——相邻则扩展端点、两侧接上则合并两条；
+   已记的天移除——端点收缩、中间拆两段、唯一天删整条。表单（R8 一次填整段）保留不变。 */
+function togglePeriodDay(ds) {
+  const c = cur();
+  const inP = c.periods.find((p) => ds >= p.start && ds <= p.end);
+  if (inP) {
+    if (inP.start === inP.end) c.periods = c.periods.filter((p) => p !== inP);
+    else if (ds === inP.start) inP.start = addDays(inP.start, 1);
+    else if (ds === inP.end) inP.end = addDays(inP.end, -1);
+    else {
+      const right = { id: uid(), start: addDays(ds, 1), end: inP.end };
+      inP.end = addDays(ds, -1);
+      c.periods.push(right);
+    }
+    save(); renderPeriods(); toast('已取消 ' + ds + ' 的记录');
+    return;
+  }
+  const prev = c.periods.find((p) => p.end === addDays(ds, -1));
+  const next = c.periods.find((p) => p.start === addDays(ds, 1));
+  if (prev && next) { prev.end = next.end; c.periods = c.periods.filter((p) => p !== next); }
+  else if (prev) prev.end = ds;
+  else if (next) next.start = ds;
+  else c.periods.push({ id: uid(), start: ds, end: ds });
+  save(); renderPeriods();
+  const p = c.periods.find((x) => ds >= x.start && ds <= x.end);
+  const span = p ? dayDiff(p.start, p.end) + 1 : 0;
+  toast(span > 7 ? '已记录 ' + ds + ' ⚠️ 该段已超 7 天，请注意身体' : '已记录 ' + ds + ' ✅');
 }
 function periodStats(periods) {
   const starts = periods.map((p) => p.start).sort();

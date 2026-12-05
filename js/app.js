@@ -6,7 +6,7 @@
    - online 事件 → 同步层重放暂存队列（设计 §2.3）；
    - SW 更新成功后 toast「已更新到新版本」（§8 UI#6）。 */
 'use strict';
-const APP_VERSION = '2.0.0';
+const APP_VERSION = '2.0.1';
 
 /* ================= 工具 ================= */
 let toastTimer = null;
