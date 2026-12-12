@@ -27,7 +27,9 @@ function renderCalendar(periods, predicted) {
     else if (p) cls += ' in-period';
     if (isToday) cls += ' today';
     if (isPred) cls += ' predicted';
-    cells.push(`<div class="${cls}" data-day="${ds}"${isPred ? ' title="预计经期开始，点一下直接记录这天"' : ''}>${isPred ? `<div>${d}</div><div class="pd-tag">预计</div>` : d}</div>`);
+    // 预计日 title 随该天是否已在记录内切换：已记→点按是取消，未记→点按是记录
+    const predTitle = p ? ' title="这天已在记录内，点一下取消"' : ' title="预计经期开始，点一下直接记录这天"';
+    cells.push(`<div class="${cls}" data-day="${ds}"${isPred ? predTitle : ''}>${isPred ? `<div>${d}</div><div class="pd-tag">预计</div>` : d}</div>`);
   }
   const todayBtn = (calYear === curY && calMonth === curM) ? '' : '<button class="nav" id="calTodayBtn">回到今天</button>';
   return `<div class="cal-head">
@@ -126,8 +128,11 @@ function renderPeriods() {
     cur().periods = cur().periods.filter((p) => p.id !== b.dataset.pdel);
     save(); renderPeriods(); toast('已删除');
   });
-  $('#periodStart').value = today();
-  $('#periodEnd').value = today();
+  // 两字段皆空才填默认今天——点按/翻月/删除触发的重渲染保留用户已填的表单输入（含只填开始、结束留空的单天态，留空默认交给提交处的 `value || start`）
+  if (!$('#periodStart').value && !$('#periodEnd').value) {
+    $('#periodStart').value = today();
+    $('#periodEnd').value = today();
+  }
 }
 
 /* ---- 经期录入（R8：>7 天实时红框警示；基线事件绑定区段移入） ---- */
@@ -150,6 +155,9 @@ function bindPeriodForm() {
     const days = dayDiff(start, end) + 1;
     cur().periods.push({ id: uid(), start, end });
     save(); renderPeriods();
+    $('#periodStart').value = today();   // 提交成功后才复位表单
+    $('#periodEnd').value = today();
+    refreshPeriodWarn();
     toast(days > 7 ? '已记录 ⚠️ 超过 7 天，请注意身体' : '已记录 ✅');
   });
   $('#periodStart').addEventListener('change', refreshPeriodWarn);
