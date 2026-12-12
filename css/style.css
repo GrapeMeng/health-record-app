@@ -164,8 +164,6 @@ input[type="date"] { flex: 0 0 auto; }
 .res-row:last-child { border-bottom: none; }
 .chart-title { font-size: 13px; color: var(--muted); margin: 8px 0 2px; }
 /* 经期超时警示 */
-.warn-text { color: #c0493f; font-size: 14px; margin: 6px 0 0; font-weight: 600; }
-.warn-input { border-color: #c0493f !important; color: #c0493f; }
 .tag-warn { background: #fdf0ef; color: #c0493f; border-color: #e6b7b0; }
 .date-warn { color: #c0493f; font-weight: 700; }
 /* 经期日历视图 */

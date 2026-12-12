@@ -1,6 +1,6 @@
 /* ================= 经期页 + 项目页（js/period.js · 基线 986–1106 行区段迁移） =================
-   经期日历（三色标记/翻月/点按一天记一天·toggle）/ 统计五项 / 按月缺失提醒 / 经期录入表单（基线 1255–1277 区段
-   移入：表单提交 + >7 天实时红框警示，归属「经期录入」）。
+   经期日历（三色标记/翻月/点按一天记一天·toggle）/ 统计五项 / 按月缺失提醒 / 经期录入表单（单日期+防重；基线 1255–1277 区段
+   移入：表单提交，归属「经期录入」）。
    项目页管理（renderItemsManage / openEditItem，基线 1089–1126 区段）随本文件一起：两者同属
    「项目」页签的渲染与管理，配对迁移保持内聚。
    依赖：store.js（cur/save/uid/pad/today/esc/$）与 app.js（toast/openModal/closeModal/dayDiff/addDays）。 */
@@ -51,10 +51,11 @@ function bindCalNav() {
     el.onclick = () => togglePeriodDay(el.dataset.day);
   });
 }
-/* 点按一天记录一天（toggle）：未记的天记入——相邻则扩展端点、两侧接上则合并两条；
-   已记的天移除——端点收缩、中间拆两段、唯一天删整条。表单（R8 一次填整段）保留不变。 */
+/* 点按一天记录一天（toggle）：未记的天走 addPeriodDay 记入（相邻则扩展端点、两侧接上则合并两条）；
+   已记的天移除——端点收缩、中间拆两段、唯一天删整条。点按后单日期框跟随所选日期。 */
 function togglePeriodDay(ds) {
   const c = cur();
+  $('#periodStart').value = ds;
   const inP = c.periods.find((p) => ds >= p.start && ds <= p.end);
   if (inP) {
     if (inP.start === inP.end) c.periods = c.periods.filter((p) => p !== inP);
@@ -68,6 +69,11 @@ function togglePeriodDay(ds) {
     save(); renderPeriods(); toast('已取消 ' + ds + ' 的记录');
     return;
   }
+  addPeriodDay(ds);
+}
+/* 记入一天（表单提交与日历点按共用）：与已有记录相邻则扩展端点，两侧接上则合并两条，否则新起一条 */
+function addPeriodDay(ds) {
+  const c = cur();
   const prev = c.periods.find((p) => p.end === addDays(ds, -1));
   const next = c.periods.find((p) => p.start === addDays(ds, 1));
   if (prev && next) { prev.end = next.end; c.periods = c.periods.filter((p) => p !== next); }
@@ -128,40 +134,19 @@ function renderPeriods() {
     cur().periods = cur().periods.filter((p) => p.id !== b.dataset.pdel);
     save(); renderPeriods(); toast('已删除');
   });
-  // 两字段皆空才填默认今天——点按/翻月/删除触发的重渲染保留用户已填的表单输入（含只填开始、结束留空的单天态，留空默认交给提交处的 `value || start`）
-  if (!$('#periodStart').value && !$('#periodEnd').value) {
-    $('#periodStart').value = today();
-    $('#periodEnd').value = today();
-  }
-}
-
-/* ---- 经期录入（R8：>7 天实时红框警示；基线事件绑定区段移入） ---- */
-function refreshPeriodWarn() {
-  const start = $('#periodStart').value;
-  const end = $('#periodEnd').value || start;
-  const days = start && end >= start ? dayDiff(start, end) + 1 : 0;
-  const warn = days > 7;
-  $('#periodWarn').classList.toggle('hidden', !warn);
-  $('#periodStart').classList.toggle('warn-input', warn);
-  $('#periodEnd').classList.toggle('warn-input', warn);
+  // 单日期框：字段为空才填默认今天——点按/翻月/删除触发的重渲染保留用户已选的日期
+  if (!$('#periodStart').value) $('#periodStart').value = today();
 }
 function bindPeriodForm() {
   $('#periodForm').addEventListener('submit', (e) => {
     e.preventDefault();
-    const start = $('#periodStart').value;
-    const end = $('#periodEnd').value || start;
-    if (!start) return;
-    if (end < start) { toast('结束日期不能早于开始日期'); return; }
-    const days = dayDiff(start, end) + 1;
-    cur().periods.push({ id: uid(), start, end });
-    save(); renderPeriods();
-    $('#periodStart').value = today();   // 提交成功后才复位表单
-    $('#periodEnd').value = today();
-    refreshPeriodWarn();
-    toast(days > 7 ? '已记录 ⚠️ 超过 7 天，请注意身体' : '已记录 ✅');
+    const ds = $('#periodStart').value;
+    if (!ds) return;
+    const c = cur();
+    if (c.periods.some((p) => ds >= p.start && ds <= p.end)) { toast('该日期已有记录'); return; }
+    addPeriodDay(ds);
+    $('#periodStart').value = today();   // 提交成功后复位日期框
   });
-  $('#periodStart').addEventListener('change', refreshPeriodWarn);
-  $('#periodEnd').addEventListener('change', refreshPeriodWarn);
 }
 bindPeriodForm();
 
